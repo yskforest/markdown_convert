@@ -6,8 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
-# System dependencies: WeasyPrint + PlantUML/JRE/Graphviz + Chromium/Node.js (for mermaid-cli) + M PLUS & fallback fonts
+# System dependencies: WeasyPrint + JRE/Graphviz (for latest PlantUML) + Chromium/Node.js (for mermaid-cli) + M PLUS & fallback fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
     libpango-1.0-0 \
     libpangoft2-1.0-0 \
     libharfbuzz-subset0 \
@@ -19,12 +21,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-vlgothic \
     fonts-liberation \
     fonts-dejavu-core \
-    plantuml \
+    default-jre-headless \
     graphviz \
     chromium \
     nodejs \
     npm \
+    && mkdir -p /opt/plantuml \
+    && curl -fsSL -o /opt/plantuml/plantuml.jar https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar \
+    && printf '#!/bin/sh\nexec java -Djava.awt.headless=true -jar /opt/plantuml/plantuml.jar "$@"\n' > /usr/local/bin/plantuml \
+    && chmod +x /usr/local/bin/plantuml \
     && fc-cache -fv \
+    && apt-get purge -y curl \
+    && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install mermaid-cli globally without downloading duplicate Chromium
