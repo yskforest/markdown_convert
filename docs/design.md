@@ -47,7 +47,7 @@ markdown_convert/
 
 ```mermaid
 flowchart LR
-    IN["ホスト入力ボリューム (../../sample -> /input:ro)"] --> CONV["converter コンテナ (Python 3.12 + mkdocs-material + mkdocs-to-pdf + mkdocs-kroki-plugin + Noto CJK)"]
+    IN["ホスト入力ボリューム (../../sample -> /input:ro)"] --> CONV["converter コンテナ (Python 3.14 + mkdocs-material + mkdocs-to-pdf + mkdocs-kroki-plugin + M PLUS)"]
     CONV -- "HTTP POST /plantuml/svg, /mermaid/png" --> KROKI["kroki コンテナ (yuzutech/kroki)"]
     KROKI -- "HTTP :8002" --> MERMAID["mermaid コンテナ (yuzutech/kroki-mermaid)"]
     CONV --> OUT["ホスト出力ボリューム (./output -> /output)"]
@@ -82,7 +82,7 @@ sequenceDiagram
   - `mkdocs-kroki-plugin` の `file_types: ["svg"]` + `file_type_overrides: {"mermaid": "png"}` を用いることで、**PlantUML は検索可能なベクター SVG**、**Mermaid は日本語崩れのない PNG** として安定描画している。
 - **完全オフライン設定**:
   - `theme.font: false` を指定して Material テーマによる Google Fonts 外部取得を無効化。
-  - コンテナ内に `fonts-noto-cjk` / `fonts-dejavu-core` を同梱し、公式 `yuzutech/kroki` / `yuzutech/kroki-mermaid` に同梱済みの Noto CJK フォントと合わせて日本語完全対応を実現。
+  - コンテナ内に `fonts-mplus`（`M PLUS 1` / `M PLUS 1 Code`）・`fonts-dejavu-core` を同梱し、公式 `yuzutech/kroki` / `yuzutech/kroki-mermaid` に同梱済みの Noto CJK フォントと合わせて日本語完全対応を実現（`fonts-noto-cjk` 比でイメージ約 57 MB・文書 PDF 約 45〜54% 軽量化）。
 - **最小・最新パッケージ構成**:
   - `requirements.txt` は `mkdocs-material` / `mkdocs-to-pdf` / `mkdocs-kroki-plugin` の **3 パッケージのみ（バージョン指定なし・最新版取得）** とし、推移依存の `PyYAML` 等は明示記載しない。
 - **OKF（Open Knowledge Format）対応**:
@@ -125,9 +125,9 @@ docker compose down
 | **ステータス** | 実装・検証完了 | 未実装（次） | 未実装 |
 | **コンテナ数** | 3（`converter`, `kroki`, `mermaid`） | 1（予定） | 3（予定） |
 | **依存パッケージ指定** | `requirements.txt` 3 行（バージョン指定なし最新版） | 計測予定 | 計測予定 |
-| **イメージ合計サイズ（実測）** | 約 6.37 GB（`converter` 721 MB + `kroki` 3.94 GB + `kroki-mermaid` 1.71 GB） | 計測予定 | 計測予定 |
-| **初回ビルド時間（converter）** | 約 24〜42 秒（キャッシュ時 約 1 秒） | 計測予定 | 計測予定 |
-| **変換速度（5 ファイル `per-file`）** | **約 10〜11 秒**（18 図入り 15 頁 `architecture_diagrams.md`: 約 5.4 秒、OKF サンプル: 1.74 秒） | 計測予定 | 計測予定 |
+| **イメージ合計サイズ（実測）** | 約 6.31 GB（`converter` 664 MB + `kroki` 3.94 GB + `kroki-mermaid` 1.71 GB） | 計測予定 | 計測予定 |
+| **初回ビルド時間（converter）** | 約 40 秒（キャッシュ時 約 1 秒） | 計測予定 | 計測予定 |
+| **変換速度（5 ファイル `per-file`）** | **9.20 秒**（18 図入り 15 頁 `architecture_diagrams.md`: 3.50 秒、OKF サンプル: 1.81 秒） | 計測予定 | 計測予定 |
 | **変換速度（結合 `merge`）** | **2.41 秒**（4 ファイル検証時） | 計測予定 | 計測予定 |
 | **表紙・目次・ページ番号・しおり** | ◎ `mkdocs-to-pdf` 標準で高精度生成（`/Outlines`, `/Annots` 確認済） | 検証予定 | 検証予定 |
 | **Mermaid / PlantUML 日本語** | ◎ 18 図種（複雑図・スイムレーン・並行状態・ER・Gantt・MindMap・WBS 等）すべて鮮明（Mermaid: PNG, PlantUML: ベクター SVG） | 検証予定 | 検証予定 |

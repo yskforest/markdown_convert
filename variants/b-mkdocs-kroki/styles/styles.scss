@@ -7,7 +7,7 @@
   margin: 12mm 10mm 12mm 10mm !important;
 
   @top-right {
-    font-family: "Noto Sans CJK JP", "Noto Sans", sans-serif;
+    font-family: "M PLUS 1", "DejaVu Sans", sans-serif;
     font-size: 7pt;
     color: #64748b;
     vertical-align: bottom;
@@ -15,7 +15,7 @@
   }
 
   @bottom-center {
-    font-family: "Noto Sans CJK JP", "Noto Sans", sans-serif;
+    font-family: "M PLUS 1", "DejaVu Sans", sans-serif;
     font-size: 7.5pt;
     color: #64748b;
     vertical-align: top;
@@ -23,7 +23,7 @@
   }
 
   @bottom-right {
-    font-family: "Noto Sans CJK JP", "Noto Sans", sans-serif;
+    font-family: "M PLUS 1", "DejaVu Sans", sans-serif;
     font-size: 6.5pt;
     color: #94a3b8;
     vertical-align: top;
@@ -35,11 +35,11 @@ body,
 article,
 h1, h2, h3, h4, h5, h6,
 p, li, td, th, blockquote {
-  font-family: "Noto Sans CJK JP", "Noto Sans", "DejaVu Sans", sans-serif !important;
+  font-family: "M PLUS 1", "DejaVu Sans", sans-serif !important;
 }
 
 code, pre, .highlight code, .highlight pre {
-  font-family: "Noto Sans Mono CJK JP", "DejaVu Sans Mono", monospace !important;
+  font-family: "M PLUS 1 Code", "DejaVu Sans Mono", monospace !important;
 }
 
 /* Maximize horizontal and vertical content usage */
@@ -142,7 +142,7 @@ pre code {
 
 /* Cover page styling refinements */
 article#doc-cover {
-  font-family: "Noto Sans CJK JP", sans-serif !important;
+  font-family: "M PLUS 1", "DejaVu Sans", sans-serif !important;
 }
 
 article#doc-cover h1 {

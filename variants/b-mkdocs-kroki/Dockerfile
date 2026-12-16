@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     LANG=ja_JP.UTF-8
 
-# Minimal system packages required by WeasyPrint + Japanese / monospace fonts
+# Minimal system packages required by WeasyPrint + M PLUS Japanese/code fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpango-1.0-0 \
     libpangoft2-1.0-0 \
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libffi8 \
     shared-mime-info \
     fontconfig \
-    fonts-noto-cjk \
+    fonts-mplus \
     fonts-dejavu-core \
     && fc-cache -fv \
     && rm -rf /var/lib/apt/lists/*
