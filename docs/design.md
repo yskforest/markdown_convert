@@ -48,7 +48,7 @@ markdown_convert/
 ```mermaid
 flowchart LR
     IN["ホスト入力ボリューム (../../sample -> /input:ro)"] --> CONV["converter コンテナ (Python 3.14 + mkdocs-material + mkdocs-to-pdf + mkdocs-kroki-plugin + M PLUS)"]
-    CONV -- "HTTP POST /plantuml/svg, /mermaid/png" --> KROKI["kroki コンテナ (yuzutech/kroki)"]
+    CONV -- "HTTP POST /plantuml/svg, /mermaid/svg" --> KROKI["kroki コンテナ (yuzutech/kroki)"]
     KROKI -- "HTTP :8002" --> MERMAID["mermaid コンテナ (yuzutech/kroki-mermaid)"]
     CONV --> OUT["ホスト出力ボリューム (./output -> /output)"]
 ```
@@ -68,7 +68,7 @@ sequenceDiagram
     loop 各 Markdown ファイル (.md)
         Script->>Script: Front Matter 抽出 / puml フェンス正規化 / 一時 mkdocs.yml 生成
         Script->>MkDocs: mkdocs build (ENABLE_PDF_EXPORT=1)
-        MkDocs->>Kroki: POST /mermaid/png, POST /plantuml/svg
+        MkDocs->>Kroki: POST /mermaid/svg, POST /plantuml/svg
         Kroki-->>MkDocs: 画像データ返却（ローカル埋め込み）
         MkDocs->>MkDocs: WeasyPrint で表紙 + 目次 + 本文 + しおり PDF 生成
         Script->>Script: /output/<stem>.pdf へコピー
@@ -77,12 +77,14 @@ sequenceDiagram
 ```
 
 ### 2.3 主要な設計判断と工夫
-- **Mermaid PNG / PlantUML SVG ハイブリッド出力（`KROKI_FORMAT=auto`）**:
-  - Mermaid の Flowchart 等は SVG 内部に `<foreignObject>` を使用するため、WeasyPrint で直接 SVG 描画するとラベル文字が欠落しやすい。
-  - `mkdocs-kroki-plugin` の `file_types: ["svg"]` + `file_type_overrides: {"mermaid": "png"}` を用いることで、**PlantUML は検索可能なベクター SVG**、**Mermaid は日本語崩れのない PNG** として安定描画している。
+- **全図表（Mermaid + PlantUML）の 100% ベクター SVG 埋め込み（`KROKI_FORMAT=svg`）**:
+  - Mermaid の既定設定では SVG 内に HTML `<foreignObject>` を出力するため、WeasyPrint で直接描画するとラベルが欠落する問題がある。
+  - `convert.py` が Mermaid コードブロックへ `%%{init: {"htmlLabels": false, ...}}%%` を自動注入して `<foreignObject>` のない純粋 SVG `<text>` へ切り替えることで、**PlantUML・Mermaid ともにラスター画像（`/Subtype /Image`）ゼロの 100% ベクター SVG 埋め込み**を実現した（図内テキストの検索・コピーにも対応）。
+  - フォールバックとして `--kroki-format png`（または `KROKI_FORMAT=png`）も引き続き利用可能。
 - **完全オフライン設定**:
   - `theme.font: false` を指定して Material テーマによる Google Fonts 外部取得を無効化。
-  - コンテナ内に `fonts-mplus`（`M PLUS 1` / `M PLUS 1 Code`）・`fonts-dejavu-core` を同梱し、公式 `yuzutech/kroki` / `yuzutech/kroki-mermaid` に同梱済みの Noto CJK フォントと合わせて日本語完全対応を実現（`fonts-noto-cjk` 比でイメージ約 57 MB・文書 PDF 約 45〜54% 軽量化）。
+  - コンテナ内に `fonts-mplus`（`M PLUS 1` / `M PLUS 1 Code`）・`fonts-vlgothic`（全角記号・補助漢字フォールバック）・`fonts-liberation`（Arial 同一メトリクス）・`fonts-dejavu-core` を同梱し、公式 `yuzutech/kroki` / `yuzutech/kroki-mermaid` と合わせて日本語完全対応を実現。
+  - MkDocs フック（[hooks.py](../variants/b-mkdocs-kroki/hooks.py)）により Kroki 生成 SVG のフォント整合・Pie チャート余白・GitGraph ラベル幅・StateDiagram 中央揃えを自動補正。
 - **最小・最新パッケージ構成**:
   - `requirements.txt` は `mkdocs-material` / `mkdocs-to-pdf` / `mkdocs-kroki-plugin` の **3 パッケージのみ（バージョン指定なし・最新版取得）** とし、推移依存の `PyYAML` 等は明示記載しない。
 - **OKF（Open Knowledge Format）対応**:
@@ -125,12 +127,12 @@ docker compose down
 | **ステータス** | 実装・検証完了 | 未実装（次） | 未実装 |
 | **コンテナ数** | 3（`converter`, `kroki`, `mermaid`） | 1（予定） | 3（予定） |
 | **依存パッケージ指定** | `requirements.txt` 3 行（バージョン指定なし最新版） | 計測予定 | 計測予定 |
-| **イメージ合計サイズ（実測）** | 約 6.31 GB（`converter` 664 MB + `kroki` 3.94 GB + `kroki-mermaid` 1.71 GB） | 計測予定 | 計測予定 |
-| **初回ビルド時間（converter）** | 約 40 秒（キャッシュ時 約 1 秒） | 計測予定 | 計測予定 |
-| **変換速度（5 ファイル `per-file`）** | **9.20 秒**（18 図入り 15 頁 `architecture_diagrams.md`: 3.50 秒、OKF サンプル: 1.81 秒） | 計測予定 | 計測予定 |
+| **イメージ合計サイズ（実測）** | 約 6.34 GB（`converter` 685 MB + `kroki` 3.94 GB + `kroki-mermaid` 1.71 GB） | 計測予定 | 計測予定 |
+| **初回ビルド時間（converter）** | 約 40〜44 秒（キャッシュ時 約 1〜4 秒） | 計測予定 | 計測予定 |
+| **変換速度（5 ファイル `per-file`）** | **10.40 秒**（18 図入り 16 頁 `architecture_diagrams.md`: 4.25 秒 / **843.3 KB**、OKF サンプル: 1.79 秒） | 計測予定 | 計測予定 |
 | **変換速度（結合 `merge`）** | **2.41 秒**（4 ファイル検証時） | 計測予定 | 計測予定 |
 | **表紙・目次・ページ番号・しおり** | ◎ `mkdocs-to-pdf` 標準で高精度生成（`/Outlines`, `/Annots` 確認済） | 検証予定 | 検証予定 |
-| **Mermaid / PlantUML 日本語** | ◎ 18 図種（複雑図・スイムレーン・並行状態・ER・Gantt・MindMap・WBS 等）すべて鮮明（Mermaid: PNG, PlantUML: ベクター SVG） | 検証予定 | 検証予定 |
+| **Mermaid / PlantUML 日本語** | ◎ 全 18 図種（複雑図・スイムレーン・並行状態・ER・Gantt・MindMap・WBS 等）すべて **100% ベクター SVG 埋め込み**（ラスター画像ゼロ・図内テキスト検索可） | 検証予定 | 検証予定 |
 | **OKF フォーマット対応** | ◎ Front Matter・未知フィールド寛容・Wiki リンク・未解決リンクすべて正常処理 | 検証予定 | 検証予定 |
 | **強み** | Material の洗練された UI・`mkdocs-to-pdf` による省コードな表紙/目次生成・3 パッケージのみの簡潔な `requirements.txt`。 | 検証予定 | 検証予定 |
 | **弱み・注意点** | (1) Kroki 含めイメージ合計が大きい（6 GB 超）。(2) Material for MkDocs が **2027-05-05 EOL 予告**。(3) WeasyPrint 70 は巨大図表の `max-height` 超過で後続を打ち切るため上限調整が必須。(4) プラグイン生成 DOM の都合上、大きい図表直前の見出し（`h3`）が前ページ下部に孤立しやすい。 | 検証予定 | 検証予定 |

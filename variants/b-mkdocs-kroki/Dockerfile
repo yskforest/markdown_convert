@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     LANG=ja_JP.UTF-8
 
-# Minimal system packages required by WeasyPrint + M PLUS Japanese/code fonts
+# Minimal system packages required by WeasyPrint + M PLUS & lightweight fallback fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpango-1.0-0 \
     libpangoft2-1.0-0 \
@@ -14,6 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     shared-mime-info \
     fontconfig \
     fonts-mplus \
+    fonts-vlgothic \
+    fonts-liberation \
     fonts-dejavu-core \
     && fc-cache -fv \
     && rm -rf /var/lib/apt/lists/*
@@ -24,6 +26,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY styles /app/styles
+COPY hooks.py /app/hooks.py
 COPY convert.py /app/convert.py
 RUN chmod +x /app/convert.py
 

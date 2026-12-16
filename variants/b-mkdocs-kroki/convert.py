@@ -35,8 +35,17 @@ import yaml
 FRONT_MATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 H1_RE = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 PUML_FENCE_RE = re.compile(r"^([ \t]*```)puml\b", re.MULTILINE)
+MERMAID_FENCE_RE = re.compile(r"^([ \t]*```mermaid[ \t]*\n)(.*?)(^[ \t]*```)", re.MULTILINE | re.DOTALL)
 FENCED_BLOCK_RE = re.compile(r"(^[ \t]*```.*?^[ \t]*```[ \t]*$)", re.MULTILINE | re.DOTALL)
 INLINE_CODE_OR_WIKILINK_RE = re.compile(r"(`[^`]+`|\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\])")
+
+MERMAID_SVG_INIT = (
+    '%%{init: {"htmlLabels": false, '
+    '"flowchart": {"htmlLabels": false}, '
+    '"class": {"htmlLabels": false}, '
+    '"state": {"htmlLabels": false}, '
+    '"er": {"htmlLabels": false}}}%%\n'
+)
 
 
 def parse_bool(value: str | None, default: bool) -> bool:
@@ -152,7 +161,18 @@ def inject_after_first_h1(body: str, snippet_html: str) -> str:
     return snippet_html + "\n" + body
 
 
-def extract_metadata(md_path: Path, raw_text: str) -> tuple[dict[str, Any], str]:
+def inject_mermaid_svg_init(markdown_text: str) -> str:
+    """Disable Mermaid htmlLabels so Kroki emits pure SVG <text> without <foreignObject>."""
+    def _repl(match: re.Match[str]) -> str:
+        header, content, footer = match.group(1), match.group(2), match.group(3)
+        if "htmlLabels" in content or content.lstrip().startswith("%%{init:"):
+            return match.group(0)
+        return f"{header}{MERMAID_SVG_INIT}{content}{footer}"
+
+    return MERMAID_FENCE_RE.sub(_repl, markdown_text)
+
+
+def extract_metadata(md_path: Path, raw_text: str, svg_mermaid: bool = True) -> tuple[dict[str, Any], str]:
     """Extract YAML Front Matter (standard + OKF) forgivingly and normalize Markdown."""
     meta: dict[str, Any] = {}
     body = raw_text
@@ -187,6 +207,9 @@ def extract_metadata(md_path: Path, raw_text: str) -> tuple[dict[str, Any], str]
 
     # Normalize ```puml fence alias to ```plantuml for mkdocs-kroki-plugin
     body = PUML_FENCE_RE.sub(r"\1plantuml", body)
+    # Convert Mermaid htmlLabels to pure SVG <text> when rendering as SVG
+    if svg_mermaid:
+        body = inject_mermaid_svg_init(body)
     # Convert OKF/Obsidian [[wiki-links]] safely outside code blocks
     body = convert_wikilinks(body)
     # Inject compact OKF metadata summary block when OKF front matter fields exist
@@ -240,15 +263,9 @@ def build_mkdocs_config(
         "http_method": "POST",
         "enable_mermaid": True,
         "tag_format": "img",
+        "file_types": [kroki_file_type],
         "fail_fast": True,
     }
-    if kroki_file_type == "auto":
-        # PlantUML renders crisp vector SVG; Mermaid uses PNG to avoid WeasyPrint
-        # dropping text inside SVG <foreignObject> labels.
-        kroki_cfg["file_types"] = ["svg"]
-        kroki_cfg["file_type_overrides"] = {"mermaid": "png"}
-    else:
-        kroki_cfg["file_types"] = [kroki_file_type]
 
     return {
         "site_name": site_name,
@@ -261,6 +278,8 @@ def build_mkdocs_config(
             "language": "ja",
             "font": False,  # Fully offline: do not load Google Fonts
         },
+        "extra_css": [],
+        "hooks": ["hooks.py"],
         "nav": nav_entries,
         "markdown_extensions": [
             "tables",
@@ -301,6 +320,9 @@ def run_mkdocs_pdf_build(
         docs_dir = work_dir / "docs"
         docs_dir.mkdir(parents=True, exist_ok=True)
 
+        # Copy MkDocs hooks script for SVG diagram post-processing
+        shutil.copy2(Path("/app/hooks.py"), work_dir / "hooks.py")
+
         # Copy any non-markdown assets (images, etc.) from input root
         copy_non_markdown_assets(input_root, docs_dir)
 
@@ -309,7 +331,7 @@ def run_mkdocs_pdf_build(
 
         for idx, md_path in enumerate(md_files):
             raw_text = md_path.read_text(encoding="utf-8")
-            meta, body = extract_metadata(md_path, raw_text)
+            meta, body = extract_metadata(md_path, raw_text, svg_mermaid=(kroki_file_type == "svg"))
             if idx == 0:
                 primary_meta = meta
 
@@ -408,7 +430,7 @@ def main() -> int:
     parser.add_argument("--merged-name", default=os.environ.get("MERGED_NAME", "combined.pdf"))
     parser.add_argument("--title", default=os.environ.get("DOC_TITLE"))
     parser.add_argument("--kroki-url", default=os.environ.get("KROKI_URL", "http://kroki:8000"))
-    parser.add_argument("--kroki-format", choices=["auto", "svg", "png"], default=os.environ.get("KROKI_FORMAT", "auto"))
+    parser.add_argument("--kroki-format", choices=["svg", "png"], default=os.environ.get("KROKI_FORMAT", "svg"))
     parser.add_argument("--no-cover", action="store_true")
     parser.add_argument("--no-toc", action="store_true")
     parser.add_argument("--toc-level", type=int, default=int(os.environ.get("TOC_LEVEL", "3")))
