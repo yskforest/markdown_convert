@@ -111,6 +111,35 @@ docker compose run --rm -e CONVERT_MODE=merge -e MERGED_NAME=all_docs.pdf conver
 docker compose down
 ```
 
+### 2.5 図表フォーマットの運用選択（全 SVG vs PlantUML=SVG / Mermaid=PNG）
+
+案 B（WeasyPrint ベース）では、現状 **全図表 SVG 埋め込み** をデフォルトとしているが、Mermaid の `<foreignObject>` 非対応に伴う制約（`htmlLabels: false` 注入・[hooks.py](../variants/b-mkdocs-kroki/hooks.py) による SVG 後処理、`stateDiagram-v2` の左寄せ等）が存在する。運用要件に応じて **「PlantUML = SVG / Mermaid = PNG」** へ切り替える選択肢を以下に整理する。
+
+#### 方式比較
+
+| 観点 | 現状: 全図表 SVG (`KROKI_FORMAT=svg`) | 代替: PlantUML=SVG / Mermaid=PNG |
+| :--- | :--- | :--- |
+| **Mermaid のレイアウト忠実度** | △ `htmlLabels: false` 起因の微差あり（例: `stateDiagram-v2` ブロック内の左寄せ） | ◎ **Kroki 内 Chromium が本家そのままに描画**（中央揃え・枠幅・改行すべて完全一致） |
+| **コードの単純さ・保守性** | △ `inject_mermaid_svg_init()` と [hooks.py](../variants/b-mkdocs-kroki/hooks.py) が必要 | ◎ **`hooks.py` も `init` 注入も不要**になり、図種追加時の SVG 補正メンテが不要 |
+| **PDF ファイルサイズ** | ◎ 軽量（`architecture_diagrams.pdf`: **843.3 KB**） | ○ やや増加（`architecture_diagrams.pdf`: 約 1.56 MB） |
+| **図内テキスト検索・拡大鮮明さ** | ◎ PlantUML / Mermaid ともベクター検索可 | ○ PlantUML はベクター検索可、Mermaid は高解像度 PNG（拡大時わずかにジャギー） |
+
+#### 「PlantUML = SVG / Mermaid = PNG」へ切り替える方法
+
+1. **ビルド不要の即時テスト（一時的に全図表 PNG で回避したい場合）**:
+   ```bash
+   cd variants/b-mkdocs-kroki
+   docker compose run --rm -e KROKI_FORMAT=png converter
+   ```
+2. **恒久的に「PlantUML = SVG / Mermaid = PNG」のシンプル構成へ戻す場合**:
+   - [convert.py](../variants/b-mkdocs-kroki/convert.py) の `build_mkdocs_config()` 内 `kroki_cfg` を以下に変更する：
+     ```python
+     kroki_cfg["file_types"] = ["svg"]
+     kroki_cfg["file_type_overrides"] = {"mermaid": "png"}
+     ```
+   - [convert.py](../variants/b-mkdocs-kroki/convert.py) の `inject_mermaid_svg_init()` 呼び出し（`svg_mermaid` 引数）と `"hooks": ["hooks.py"]` を削除し、[hooks.py](../variants/b-mkdocs-kroki/hooks.py) および [Dockerfile](../variants/b-mkdocs-kroki/Dockerfile) の `COPY hooks.py` 行を削除する。
+   - 再ビルド（`docker compose build`）すれば、`hooks.py` なしで Mermaid 崩れゼロの構成へ即時移行できる。
+
 ---
 
 ## 3. 案 C / 案 A（実装予定）
