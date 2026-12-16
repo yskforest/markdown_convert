@@ -21,7 +21,7 @@ markdown_convert/
 │   └── summary.md
 ├── variants/
 │   ├── b-mkdocs-kroki/            # 案 B: Material for MkDocs + Kroki（実装済）
-│   ├── c-single-container/        # 案 C: 単一 Dockerfile 完結構成（次フェーズ）
+│   ├── c-single-container/        # 案 C: 単一 Dockerfile 完結構成（実装済）
 │   └── a-python-kroki/            # 案 A: 軽量 Python (WeasyPrint) + Kroki（次フェーズ）
 ├── convert.ps1                    # 既存 HTML 版（オフライン PowerShell）
 └── convert_oss.ps1                # 既存 HTML 版（CDN/OSS PowerShell）
@@ -29,15 +29,15 @@ markdown_convert/
 
 ### 1.1 全案共通の入出力・動作仕様
 
-| 項目 | 仕様 |
-| :--- | :--- |
-| **実行定義** | マルチコンテナ・単一コンテナを問わず `compose.yml` を配置し、`docker compose run --rm converter` で実行する。 |
-| **出力単位（初期デフォルト）** | `CONVERT_MODE=per-file`：入力ディレクトリ内の各 `.md` ファイルごとに `<stem>.pdf` を出力する。 |
-| **結合拡張性** | `CONVERT_MODE=merge`（または `--mode merge`）：複数 `.md` を 1 つの PDF（`combined.pdf` 等）へ結合出力できる構造を最初から備える。 |
-| **メタデータ・OKF 対応** | YAML Front Matter（標準および **OKF: Open Knowledge Format** の `type`, `description`, `tags`, `generated`, `sources`, `status` 等）を寛容（Forgiving Consumer）に解析し、表紙・メタ情報ボックスへ反映。`[[wiki-link]]` や未解決リンクも安全に処理する。 |
-| **余白・コンテンツ領域** | A4 縦で上下 `12mm`・左右 `10mm` の狭余白とし、ヘッダー・フッターをコンパクトに抑えて本文・図表の描画領域（約 `190mm x 273mm`）を広く確保する。 |
-| **ファイル権限（NFR-06）** | `compose.yml` の `user: "${HOST_UID:-1000}:${HOST_GID:-1000}"` により、生成 PDF をホストユーザー所有で出力する。 |
-| **オフライン完結性** | イメージ構築完了後は外部 CDN・外部フォント・外部図表 API へ通信せず完結する。 |
+| 項目                           | 仕様                                                                                                                                                                                                                                                     |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **実行定義**                   | マルチコンテナ・単一コンテナを問わず `compose.yml` を配置し、`docker compose run --rm converter` で実行する。                                                                                                                                            |
+| **出力単位（初期デフォルト）** | `CONVERT_MODE=per-file`：入力ディレクトリ内の各 `.md` ファイルごとに `<stem>.pdf` を出力する。                                                                                                                                                           |
+| **結合拡張性**                 | `CONVERT_MODE=merge`（または `--mode merge`）：複数 `.md` を 1 つの PDF（`combined.pdf` 等）へ結合出力できる構造を最初から備える。                                                                                                                       |
+| **メタデータ・OKF 対応**       | YAML Front Matter（標準および **OKF: Open Knowledge Format** の `type`, `description`, `tags`, `generated`, `sources`, `status` 等）を寛容（Forgiving Consumer）に解析し、表紙・メタ情報ボックスへ反映。`[[wiki-link]]` や未解決リンクも安全に処理する。 |
+| **余白・コンテンツ領域**       | A4 縦で上下 `12mm`・左右 `10mm` の狭余白とし、ヘッダー・フッターをコンパクトに抑えて本文・図表の描画領域（約 `190mm x 273mm`）を広く確保する。                                                                                                           |
+| **ファイル権限（NFR-06）**     | `compose.yml` の `user: "${HOST_UID:-1000}:${HOST_GID:-1000}"` により、生成 PDF をホストユーザー所有で出力する。                                                                                                                                         |
+| **オフライン完結性**           | イメージ構築完了後は外部 CDN・外部フォント・外部図表 API へ通信せず完結する。                                                                                                                                                                            |
 
 ---
 
@@ -117,12 +117,12 @@ docker compose down
 
 #### 方式比較
 
-| 観点 | 現状: 全図表 SVG (`KROKI_FORMAT=svg`) | 代替: PlantUML=SVG / Mermaid=PNG |
-| :--- | :--- | :--- |
-| **Mermaid のレイアウト忠実度** | △ `htmlLabels: false` 起因の微差あり（例: `stateDiagram-v2` ブロック内の左寄せ） | ◎ **Kroki 内 Chromium が本家そのままに描画**（中央揃え・枠幅・改行すべて完全一致） |
-| **コードの単純さ・保守性** | △ `inject_mermaid_svg_init()` と [hooks.py](../variants/b-mkdocs-kroki/hooks.py) が必要 | ◎ **`hooks.py` も `init` 注入も不要**になり、図種追加時の SVG 補正メンテが不要 |
-| **PDF ファイルサイズ** | ◎ 軽量（`architecture_diagrams.pdf`: **843.3 KB**） | ○ やや増加（`architecture_diagrams.pdf`: 約 1.56 MB） |
-| **図内テキスト検索・拡大鮮明さ** | ◎ PlantUML / Mermaid ともベクター検索可 | ○ PlantUML はベクター検索可、Mermaid は高解像度 PNG（拡大時わずかにジャギー） |
+| 観点                             | 現状: 全図表 SVG (`KROKI_FORMAT=svg`)                                                   | 代替: PlantUML=SVG / Mermaid=PNG                                                   |
+| :------------------------------- | :-------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
+| **Mermaid のレイアウト忠実度**   | △ `htmlLabels: false` 起因の微差あり（例: `stateDiagram-v2` ブロック内の左寄せ）        | ◎ **Kroki 内 Chromium が本家そのままに描画**（中央揃え・枠幅・改行すべて完全一致） |
+| **コードの単純さ・保守性**       | △ `inject_mermaid_svg_init()` と [hooks.py](../variants/b-mkdocs-kroki/hooks.py) が必要 | ◎ **`hooks.py` も `init` 注入も不要**になり、図種追加時の SVG 補正メンテが不要     |
+| **PDF ファイルサイズ**           | ◎ 軽量（`architecture_diagrams.pdf`: **843.3 KB**）                                     | ○ やや増加（`architecture_diagrams.pdf`: 約 1.56 MB）                              |
+| **図内テキスト検索・拡大鮮明さ** | ◎ PlantUML / Mermaid ともベクター検索可                                                 | ○ PlantUML はベクター検索可、Mermaid は高解像度 PNG（拡大時わずかにジャギー）      |
 
 #### 「PlantUML = SVG / Mermaid = PNG」へ切り替える方法
 
@@ -142,26 +142,64 @@ docker compose down
 
 ---
 
-## 3. 案 C / 案 A（実装予定）
+## 3. 案 C: 単一コンテナ完結構成（実装済）
 
-- **案 C（`variants/c-single-container/`）**: 単一 `Dockerfile` + `compose.yml`（1 コンテナ）で Markdown 変換・Mermaid/PlantUML レンダリング・PDF 生成まで完結する構成（次フェーズ実装予定）。
-- **案 A（`variants/a-python-kroki/`）**: Python + WeasyPrint による最小自作 HTML/CSS パイプライン + Kroki 構成（案 C の後に実装予定）。
+### 3.1 コンポーネント構成
+
+```mermaid
+flowchart LR
+    IN["ホスト入力ボリューム (../../sample -> /input:ro)"] --> CONV["単一 converter コンテナ (Python 3.12 + markdown-it-py + Pygments + WeasyPrint + mmdc/Chromium + plantuml/JRE + Graphviz + M PLUS / VL Gothic)"]
+    CONV --> OUT["ホスト出力ボリューム (./output -> /output)"]
+```
+
+### 3.2 主要な設計判断と工夫
+- **1 コンテナ完結（Kroki サーバー不要）**:
+  - `yuzutech/kroki` / `kroki-mermaid` を起動せず、単一コンテナ内に `plantuml`（JRE + Graphviz）と `@mermaid-js/mermaid-cli`（システム `chromium` を流用し二重ダウンロードを回避）を同梱。
+- **図表フォーマット**:
+  - **PlantUML**: `plantuml -tsvg -pipe -charset UTF-8` により **100% ベクター SVG** 出力。
+  - **Mermaid**: `mmdc -s 2 -b white` による高解像度 PNG をデフォルトとし、`hooks.py` や `htmlLabels: false` ハックなしで `stateDiagram-v2` 中央揃え・GitGraph 枠フィット・Pie タイトル表示を実現（`MERMAID_FORMAT=svg` への切替も可）。
+- **最小 Python 依存構成**:
+  - [requirements.txt](../variants/c-single-container/requirements.txt) は `markdown-it-py` / `mdit-py-plugins` / `Pygments` / `PyYAML` / `weasyprint` の 5 パッケージのみ（バージョン指定なし最新版）。
+- **自作 HTML/CSS Paged Media**:
+  - [pdf.css](../variants/c-single-container/styles/pdf.css) により A4 狭余白（`12mm 10mm`）、表紙（`@page :first`）、目次自動ページ番号（`target-counter`）、PDF しおり（`bookmark-level`）、OKF メタボックス・Wiki リンクを完全制御。
+
+### 3.3 実行方法（案 C）
+
+```bash
+cd variants/c-single-container
+mkdir -p output
+
+# ビルド
+docker compose build
+
+# デフォルト実行（md 毎に PDF 出力）
+docker compose run --rm converter
+
+# 結合モード（拡張機能）で実行する場合
+docker compose run --rm -e CONVERT_MODE=merge -e MERGED_NAME=all_docs.pdf converter
+```
 
 ---
 
-## 4. 実装比較マトリクス（順次更新）
+## 4. 案 A（実装予定）
 
-| 比較項目 | 案 B: Material for MkDocs + Kroki | 案 C: 単一コンテナ完結 | 案 A: 軽量 Python + Kroki |
-| :--- | :--- | :--- | :--- |
-| **ステータス** | 実装・検証完了 | 未実装（次） | 未実装 |
-| **コンテナ数** | 3（`converter`, `kroki`, `mermaid`） | 1（予定） | 3（予定） |
-| **依存パッケージ指定** | `requirements.txt` 3 行（バージョン指定なし最新版） | 計測予定 | 計測予定 |
-| **イメージ合計サイズ（実測）** | 約 6.34 GB（`converter` 685 MB + `kroki` 3.94 GB + `kroki-mermaid` 1.71 GB） | 計測予定 | 計測予定 |
-| **初回ビルド時間（converter）** | 約 40〜44 秒（キャッシュ時 約 1〜4 秒） | 計測予定 | 計測予定 |
-| **変換速度（5 ファイル `per-file`）** | **10.40 秒**（18 図入り 16 頁 `architecture_diagrams.md`: 4.25 秒 / **843.3 KB**、OKF サンプル: 1.79 秒） | 計測予定 | 計測予定 |
-| **変換速度（結合 `merge`）** | **2.41 秒**（4 ファイル検証時） | 計測予定 | 計測予定 |
-| **表紙・目次・ページ番号・しおり** | ◎ `mkdocs-to-pdf` 標準で高精度生成（`/Outlines`, `/Annots` 確認済） | 検証予定 | 検証予定 |
-| **Mermaid / PlantUML 日本語** | ◎ 全 18 図種（複雑図・スイムレーン・並行状態・ER・Gantt・MindMap・WBS 等）すべて **100% ベクター SVG 埋め込み**（ラスター画像ゼロ・図内テキスト検索可） | 検証予定 | 検証予定 |
-| **OKF フォーマット対応** | ◎ Front Matter・未知フィールド寛容・Wiki リンク・未解決リンクすべて正常処理 | 検証予定 | 検証予定 |
-| **強み** | Material の洗練された UI・`mkdocs-to-pdf` による省コードな表紙/目次生成・3 パッケージのみの簡潔な `requirements.txt`。 | 検証予定 | 検証予定 |
-| **弱み・注意点** | (1) Kroki 含めイメージ合計が大きい（6 GB 超）。(2) Material for MkDocs が **2027-05-05 EOL 予告**。(3) WeasyPrint 70 は巨大図表の `max-height` 超過で後続を打ち切るため上限調整が必須。(4) プラグイン生成 DOM の都合上、大きい図表直前の見出し（`h3`）が前ページ下部に孤立しやすい。 | 検証予定 | 検証予定 |
+- **案 A（`variants/a-python-kroki/`）**: Python + WeasyPrint による最小自作 HTML/CSS パイプライン + Kroki 構成（案 C の HTML/CSS パイプラインをベースに、重い JRE/Node/Chromium を Kroki へ分離して極限まで軽量化する構成・次フェーズ実装予定）。
+
+---
+
+## 5. 実装比較マトリクス（順次更新）
+
+| 比較項目                              | 案 B: Material for MkDocs + Kroki                                                                                                                                                                                                                                                    | 案 C: 単一コンテナ完結                                                                                                                                                                                                         | 案 A: 軽量 Python + Kroki |
+| :------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------ |
+| **ステータス**                        | 実装・検証完了                                                                                                                                                                                                                                                                       | **実装・検証完了**                                                                                                                                                                                                             | 未実装（次）              |
+| **コンテナ数**                        | 3（`converter`, `kroki`, `mermaid`）                                                                                                                                                                                                                                                 | **1（`converter` のみ）**                                                                                                                                                                                                      | 3（予定）                 |
+| **依存パッケージ指定**                | `requirements.txt` 3 行（バージョン指定なし最新版）                                                                                                                                                                                                                                  | `requirements.txt` 5 行（バージョン指定なし最新版）＋ `mermaid-cli`                                                                                                                                                            | 計測予定                  |
+| **イメージ合計サイズ（実測）**        | 約 6.34 GB（`converter` 685 MB + `kroki` 3.94 GB + `kroki-mermaid` 1.71 GB）                                                                                                                                                                                                         | **2.86 GB**（単一イメージのみ）                                                                                                                                                                                                | 計測予定                  |
+| **初回ビルド時間（converter）**       | 約 40〜44 秒（キャッシュ時 約 1〜4 秒）                                                                                                                                                                                                                                              | **約 131 秒**（約 2 分 12 秒）                                                                                                                                                                                                 | 計測予定                  |
+| **変換速度（5 ファイル `per-file`）** | **10.40 秒**（18 図入り 16 頁 `architecture_diagrams.md`: 4.25 秒 / **843.3 KB**、OKF サンプル: 1.79 秒）                                                                                                                                                                            | **14.90 秒**（図表なし文書: **0.17〜0.30 秒**、18 図入り `architecture_diagrams.md`: 12.55 秒 / **2014.1 KB**、OKF サンプル: 1.70 秒）                                                                                         | 計測予定                  |
+| **変換速度（結合 `merge`）**          | **2.41 秒**（4 ファイル検証時）                                                                                                                                                                                                                                                      | **14.46 秒**（5 ファイル全結合 / 2778.4 KB）                                                                                                                                                                                   | 計測予定                  |
+| **表紙・目次・ページ番号・しおり**    | ◎ `mkdocs-to-pdf` 標準で高精度生成（`/Outlines`, `/Annots` 確認済）                                                                                                                                                                                                                  | ◎ 自作 CSS Paged Media で高精度生成（`/Outlines`, `/Annots`, `/Link` 確認済）                                                                                                                                                  | 検証予定                  |
+| **Mermaid / PlantUML 日本語**         | ◎ 全 18 図種すべて **100% ベクター SVG**（ただし `hooks.py` 補正要、`stateDiagram-v2` 左寄せ残存）                                                                                                                                                                                   | ◎ PlantUML: **ベクター SVG**、Mermaid: **2x 高解像度 PNG**（`hooks.py` なしでレイアウト崩れゼロ）                                                                                                                              | 検証予定                  |
+| **OKF フォーマット対応**              | ◎ Front Matter・未知フィールド寛容・Wiki リンク・未解決リンクすべて正常処理                                                                                                                                                                                                          | ◎ 同左（すべて正常処理）                                                                                                                                                                                                       | 検証予定                  |
+| **強み**                              | Material の洗練された UI・`mkdocs-to-pdf` による省コードな表紙/目次生成・3 パッケージのみの簡潔な `requirements.txt`。                                                                                                                                                               | **1 コンテナ完結で運用・CI 導入が最も簡単**、合計ディスク占有も案 B の半分以下（2.86 GB）、図表なし文書の変換が爆速（0.2 秒前後）、Mermaid 描画が本家準拠で崩れなし。                                                          | 検証予定                  |
+| **弱み・注意点**                      | (1) Kroki 含めイメージ合計が大きい（6 GB 超）。(2) Material for MkDocs が **2027-05-05 EOL 予告**。(3) WeasyPrint 70 の SVG 制約により `hooks.py` 補正が必要。(4) 大きい図表直前の見出し孤立が起きやすい。                                                                           | (1) 単一 `Dockerfile` 内に JRE + Node + Chromium を含むため**ビルド時間が長い（約 2 分 12 秒）**。(2) 図表 1 点ごとに `mmdc` / `plantuml` プロセスを起動するため、図表が多い文書は常駐 Kroki より遅い（12.55 秒 vs 4.25 秒）。 | 検証予定                  |

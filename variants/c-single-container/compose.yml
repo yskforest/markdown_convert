@@ -1,0 +1,18 @@
+services:
+  converter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      - HOME=/tmp
+      - CONVERT_MODE=${CONVERT_MODE:-per-file}
+      - INCLUDE_COVER=${INCLUDE_COVER:-true}
+      - INCLUDE_TOC=${INCLUDE_TOC:-true}
+      - TOC_LEVEL=${TOC_LEVEL:-3}
+      - MERMAID_FORMAT=${MERMAID_FORMAT:-png}
+      - INPUT_DIR=/input
+      - OUTPUT_DIR=/output
+    volumes:
+      - ../../sample:/input:ro
+      - ./output:/output
