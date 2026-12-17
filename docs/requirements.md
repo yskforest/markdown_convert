@@ -149,25 +149,39 @@ flowchart TB
     subgraph OptC["案C: 単一 Dockerfile 完結構成 (Chromium / CLI 同梱)"]
         C1["all-in-one コンテナ (Markdown + WeasyPrint/Chromium + mermaid-cli + PlantUML/JRE + Graphviz + 日本語フォント)"]
     end
+
+    subgraph OptD["案D: Zensical + Kroki + mkdocs-exporter 構成 (設計案)"]
+        D1["前処理 + zensical build + mkdocs-exporter (Playwright/Chromium)"]
+        D2["kroki コンテナ群 (yuzutech/kroki + kroki-mermaid)"]
+        D1 -- "HTTP POST (前処理展開)" --> D2
+    end
+
+    subgraph OptE["案E: Zensical (Web) + 案A (PDF) 役割分離構成 (設計案)"]
+        E1["zensical build (HTML サイト専用)"]
+        E2["案A converter (WeasyPrint PDF 専用)"]
+        E3["共有 kroki コンテナ群"]
+        E1 -. "図表事前展開" .-> E3
+        E2 -- "HTTP POST" --> E3
+    end
 ```
 
 ### 6.2 選択肢の比較評価
 
-| 評価観点 | 案 A: 軽量 Python (WeasyPrint) + Kroki | 案 B: Material for MkDocs + Kroki | 案 C: 単一 Dockerfile 完結構成 |
-| :--- | :--- | :--- | :--- |
-| **主要 OSS** | Python, `markdown` (or `markdown-it-py`), `WeasyPrint`, `Pygments`, Kroki (`yuzutech/kroki`, `kroki-mermaid`) | `mkdocs-material`, `mkdocs-with-pdf` (WeasyPrint ベース) or `mkdocs-exporter`, `mkdocs-kroki-plugin`, Kroki | Node.js / Python, `WeasyPrint` or Headless Chromium, `@mermaid-js/mermaid-cli`, `plantuml.jar` (JRE + Graphviz) |
-| **コンテナ構成** | `compose.yml`（2〜3 コンテナ） | `compose.yml`（2〜3 コンテナ） | `compose.yml`（1 コンテナ） |
-| **OSS の最小性** | ◎ 非常にミニマル。HTML/CSS テンプレートを完全制御可能 | ○ MkDocs エコシステム一式を含むが、目的特化で実用的な範囲 | △ 1 コンテナだが JRE + Node + Chromium 等が同居しイメージが肥大化 |
-| **表紙・目次・ページ番号** | ◎ CSS Paged Media (`@page`, `target-counter`) で自由度高く高精度に実装可能 | ◎ `mkdocs-with-pdf` 等の標準機能で表紙・目次・しおりを容易に生成 | ○ WeasyPrint 併用なら◎、Chromium のみだと目次ページ番号生成が煩雑 |
-| **Mermaid / PlantUML** | ◎ Kroki 経由で統一 API・ローカル SVG 取得（Java/Node を変換側に不要） | ◎ `mkdocs-kroki-plugin` + Kroki で設定ベースかつ統一的に描画可能 | ○ ローカル CLI 直接実行だが依存ランタイム管理が煩雑 |
-| **ドキュメント記法・デザイン** | ○ 自作 CSS で要件どおりの軽量・専用デザインを構築 | ◎ Material テーマの洗練されたデザイン・Admonitions 等を即利用可能（HTML サイト出力も副次的に可能） | ○ 自作 CSS で柔軟に制御可能 |
-| **任意ファイル群の結合** | ◎ CLI 引数で任意の `.md` 群を直接結合しやすい | △ 通常は `mkdocs.yml` + `docs/` 前提だが、ラッパーで動的生成すれば対応可能 | ◎ CLI 引数で直接結合しやすい |
-| **オフライン完結性** | ◎ ローカル Kroki 連携で完全オフライン動作 | ◎ ローカル Kroki 連携で完全オフライン動作 | ◎ 単一コンテナで完全オフライン動作 |
+| 評価観点 | 案 A: 軽量 Python (WeasyPrint) + Kroki | 案 B: Material for MkDocs + Kroki | 案 C: 単一 Dockerfile 完結構成 | 案 D: Zensical + Kroki + mkdocs-exporter（設計案） | 案 E: Zensical (Web) + 案 A (PDF) 役割分離（設計案） |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **主要 OSS** | Python, `markdown-it-py`, `WeasyPrint`, `Pygments`, Kroki | `mkdocs-material`, `mkdocs-to-pdf`, `mkdocs-kroki-plugin`, Kroki | `markdown-it-py`, `WeasyPrint`, `Pygments`, `@mermaid-js/mermaid-cli`, `plantuml.jar` (JRE + Graphviz) | `zensical`, `mkdocs-exporter` (Playwright/Chromium), Python 前処理, Kroki | Web: `zensical` / PDF: 案 A 一式 (`WeasyPrint` 等), 共有 Kroki |
+| **コンテナ構成** | `compose.yml`（3 コンテナ） | `compose.yml`（3 コンテナ） | `compose.yml`（1 コンテナ） | `compose.yml`（3 コンテナ想定） | `compose.yml`（Web 用 + 案 A 3 コンテナ） |
+| **OSS の最小性** | ◎ 非常にミニマル。HTML/CSS テンプレートを完全制御可能 | ○ MkDocs エコシステム一式を含む（2027-05 EOL 予告あり） | △ 1 コンテナだが JRE + Node + Chromium 等が同居しイメージが肥大化 | △ Zensical + Playwright(Chromium) が必要 | ○ 役割分離により PDF 側を最小（433 MB）に維持 |
+| **表紙・目次・ページ番号** | ◎ CSS Paged Media (`@page`, `target-counter`) で自由度高く高精度に実装可能 | ◎ `mkdocs-to-pdf` の標準機能で表紙・目次・しおりを容易に生成 | ◎ CSS Paged Media (`@page`, `target-counter`) で高精度に実装可能 | ○ `mkdocs-exporter`（Playwright ベース）のブック機能で生成（Zensical 対応は実験的） | ◎ PDF 側は案 A と同等で安定・高精度 |
+| **Mermaid / PlantUML** | ◎ Kroki 経由で統一 API（PlantUML=SVG, Mermaid=PNG） | ○ `mkdocs-kroki-plugin` + Kroki（全 SVG 時は `hooks.py` 補正要） | ◎ ローカル CLI 直接実行（PlantUML=SVG, Mermaid=2x PNG） | ○ Zensical 本体は Mermaid ネイティブ（PlantUML/PDF 用に前処理 Kroki 展開を併用） | ◎ PDF 側は案 A 経由で Kroki 安定描画 |
+| **Zensical 移行親和性** | ○ Markdown ソースを共有可 | × レガシー MkDocs プラグイン非互換のため移行時作り直し要 | ○ Markdown ソースを共有可 | ◎ Zensical 出力 HTML をそのまま PDF 化（HTML/PDF の見た目統一） | ◎ **移行期・長期運用とも最も安全**（PDF 側が Zensical 仕様変更に非依存） |
+| **オフライン完結性** | ◎ ローカル Kroki 連携で完全オフライン動作 | ◎ ローカル Kroki 連携で完全オフライン動作 | ◎ 単一コンテナで完全オフライン動作 | ◎ ローカル Kroki + 同梱 Chromium でオフライン動作 | ◎ ローカル Kroki 連携で完全オフライン動作 |
 
 ### 6.3 選定指針メモ
 - **「OSS の最小性・独自テンプレートの制御しやすさ・任意 Markdown ファイル結合」を最優先する場合**: **案 A（Python + WeasyPrint + Kroki）** が最もバランスが良い。
 - **「洗練されたドキュメントデザイン・豊富な Markdown 拡張・HTML サイト兼 PDF 出力・実績あるプラグイン活用」を重視する場合**: **案 B（Material for MkDocs + Kroki）** が有力。
 - **「Docker Compose を使わず `docker run` 単体（単一イメージ）で動かしたい」要件が強い場合**: **案 C** を検討する（ただしイメージサイズとビルド時間増大のトレードオフあり）。
+- **「Material for MkDocs から Zensical へ移行する」前提の場合**: HTML サイトと PDF の外観統一を優先するなら **案 D**、PDF 生成の安定性・軽量性と移行リスク回避を優先するなら **案 E（Zensical + 案 A の役割分離）** を検討する。
 
 ---
 
