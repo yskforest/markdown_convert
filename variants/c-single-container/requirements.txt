@@ -1,5 +1,0 @@
-markdown-it-py
-mdit-py-plugins
-Pygments
-PyYAML
-weasyprint

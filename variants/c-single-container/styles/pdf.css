@@ -6,7 +6,7 @@
   counter-increment: page;
 
   @top-right {
-    font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+    font-family: "IPAexGothic", "DejaVu Sans", sans-serif;
     font-size: 7pt;
     color: #64748b;
     content: string(doc-chapter);
@@ -15,7 +15,7 @@
   }
 
   @bottom-center {
-    font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+    font-family: "IPAexGothic", "DejaVu Sans", sans-serif;
     font-size: 7.5pt;
     color: #64748b;
     content: "- " counter(page) "/" counter(pages) " -";
@@ -24,7 +24,7 @@
   }
 
   @bottom-right {
-    font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+    font-family: "IPAexGothic", "DejaVu Sans", sans-serif;
     font-size: 6.5pt;
     color: #94a3b8;
     content: string(doc-copyright);
@@ -44,7 +44,7 @@
 }
 
 body {
-  font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+  font-family: "IPAexGothic", "DejaVu Sans", sans-serif;
   font-size: 9.5pt;
   line-height: 1.55;
   color: #1e293b;
@@ -281,7 +281,7 @@ th {
 
 /* Inline code & Code blocks */
 code {
-  font-family: "M PLUS 1 Code", "VL Gothic", "DejaVu Sans Mono", monospace;
+  font-family: "DejaVu Sans Mono", "IPAexGothic", monospace;
   font-size: 8.5pt;
   background-color: #f1f5f9;
   color: #0f172a;
@@ -301,7 +301,7 @@ div.highlight {
 
 div.highlight pre,
 pre {
-  font-family: "M PLUS 1 Code", "VL Gothic", "DejaVu Sans Mono", monospace;
+  font-family: "DejaVu Sans Mono", "IPAexGothic", monospace;
   font-size: 8pt;
   line-height: 1.4;
   margin: 0;
