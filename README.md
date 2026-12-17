@@ -42,6 +42,8 @@ docker compose run --rm -e INCLUDE_COVER=false -e INCLUDE_TOC=false converter
 docker compose run --rm converter architecture_diagrams.md okf_knowledge_sample.md
 ```
 
+Jenkins（`agent { docker { ... } }`）から外部リポジトリを clone して PDF 化する場合は、ルートの [Jenkinsfile](Jenkinsfile)（案 A ベース）または各構成の `variants/*/Jenkinsfile` を参照してください。
+
 ## Design
 
 ```mermaid

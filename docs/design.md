@@ -296,3 +296,29 @@ flowchart TB
 | **Zensical 移行を前提に、PDF の安定性と安全性を優先**               | **案 E**（Zensical Web + 案 A PDF）              | Zensical のネイティブ PDF / Kroki モジュールが成熟するまでの間も、PDF 生成は実績済みの案 A で無停止運用できる。                  |
 | **Zensical 移行を前提に、Web サイトと PDF の外観統一を優先**        | **案 D**（Zensical + Kroki + `mkdocs-exporter`） | Zensical 出力 HTML をそのまま Playwright で PDF 化でき、HTML サイトと PDF のデザインを一元化できる（実験的機能である点に留意）。 |
 | **既存の MkDocs 資産を即時活用して HTML 兼 PDF 出力したい**         | **案 B**（Material for MkDocs + Kroki）          | 既存エコシステムを最短で活かせる（2027-05 EOL に向けた Zensical 移行計画および `hooks.py` 方針とセットで運用）。                 |
+
+---
+
+## 8. Jenkins CI 連携（社内常駐 Kroki 前提の A / B / C パターン）
+
+`agent { docker { image '...' } }` 形式で外部リポジトリを `clone` → PDF 化 → アーカイブするため、各案の `Jenkinsfile` とコンテナ側の CI 対応を整備した。
+
+### 8.1 Jenkinsfile 一覧
+
+| パターン | ファイル | 前提・推奨シーン |
+| :--- | :--- | :--- |
+| **案 A（推奨）** | [variants/a-python-kroki/Jenkinsfile](../variants/a-python-kroki/Jenkinsfile)（およびルート [Jenkinsfile](../Jenkinsfile)） | 社内常駐 Kroki（`kroki-mermaid` 連携済）へ接続し、433 MB の最軽量イメージで高速変換したい場合。 |
+| **案 B** | [variants/b-mkdocs-kroki/Jenkinsfile](../variants/b-mkdocs-kroki/Jenkinsfile) | 社内常駐 Kroki を使いつつ、Material for MkDocs テーマや全 SVG 出力を使いたい場合。 |
+| **案 C** | [variants/c-single-container/Jenkinsfile](../variants/c-single-container/Jenkinsfile) | 社内 Kroki が `yuzutech/kroki:latest` 単体（`kroki-mermaid` 未連携で `/mermaid/*` が HTTP 503 となる環境）や、外部サーバー非依存で完結させたい場合。 |
+
+### 8.2 CI 実行向けに行ったコンテナ・スクリプト修正
+- **`md2pdf` コマンド配置 & `--entrypoint=""` 対応**:
+  - 各 `Dockerfile` に `/usr/local/bin/md2pdf`（`/app/convert.py` へのリンク）を配置し、`Jenkinsfile` の `agent { docker }` に `args '--entrypoint="" -e HOME=/tmp'` を設定して Jenkins のシェル実行と非 root UID キャッシュ書込を両立。
+- **リポジトリ自動除外 & アセット選別**:
+  - `.git`, `node_modules`, `__pycache__`, `.venv` 等を走査対象から除外。案 B の `copy_non_markdown_assets()` は画像拡張子のみコピーするよう最適化し、大規模リポジトリのソース/バイナリ大量コピーを防止。
+- **エラー耐性オプション（`--continue-on-error`）**:
+  - 外部リポジトリ内に図表構文エラーを含む `.md` が混在していても、失敗ファイルを警告ログへ残しつつ他の正常ファイルをすべて PDF 出力できるよう対応。
+
+### 8.3 社内 `yuzutech/kroki:latest` 利用時の重要チェックポイント
+- 実機検証により、`yuzutech/kroki:latest` **単体コンテナ**では PlantUML（`/plantuml/svg`）は 200 OK となる一方、Mermaid（`/mermaid/png`）は `127.0.0.1:8002 Connection refused (HTTP 503)` となることを確認済み。
+- 社内 Kroki サーバーで **案 A / 案 B** を使用する場合は、`yuzutech/kroki-mermaid` コンパニオンコンテナが連携されていることを確認すること（未連携の場合は **案 C** の `Jenkinsfile` を使用する）。

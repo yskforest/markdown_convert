@@ -28,7 +28,7 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY styles /app/styles
 COPY hooks.py /app/hooks.py
 COPY convert.py /app/convert.py
-RUN chmod +x /app/convert.py
+RUN chmod +x /app/convert.py && ln -sf /app/convert.py /usr/local/bin/md2pdf
 
 ENTRYPOINT ["python3", "/app/convert.py"]
 

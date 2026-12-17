@@ -46,6 +46,7 @@ INLINE_CODE_OR_WIKILINK_RE = re.compile(r"(`[^`]+`|\[\[([^\]|]+?)(?:\|([^\]]+?))
 HEADING_HTML_RE = re.compile(r"<h([1-6])>(.*?)</h\1>", re.DOTALL)
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 IMG_SRC_RE = re.compile(r'(<img\b[^>]*\bsrc=")([^"]+)(")', re.IGNORECASE)
+IGNORED_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", ".cache"}
 
 
 def parse_bool(value: str | None, default: bool) -> bool:
@@ -443,7 +444,10 @@ def collect_markdown_files(input_dir: Path, explicit_files: list[str]) -> list[P
             resolved.append(p)
         return resolved
 
-    files = sorted(p for p in input_dir.rglob("*.md") if p.is_file())
+    files = sorted(
+        p for p in input_dir.rglob("*.md")
+        if p.is_file() and not any(part in IGNORED_DIRS for part in p.relative_to(input_dir).parts[:-1])
+    )
     if not files:
         raise FileNotFoundError(f"No Markdown (*.md) files found under {input_dir}")
     return files
@@ -462,10 +466,12 @@ def main() -> int:
     parser.add_argument("--no-cover", action="store_true")
     parser.add_argument("--no-toc", action="store_true")
     parser.add_argument("--toc-level", type=int, default=int(os.environ.get("TOC_LEVEL", "3")))
+    parser.add_argument("--continue-on-error", action="store_true")
     args = parser.parse_args()
 
     include_cover = False if args.no_cover else parse_bool(os.environ.get("INCLUDE_COVER"), True)
     include_toc = False if args.no_toc else parse_bool(os.environ.get("INCLUDE_TOC"), True)
+    continue_on_error = args.continue_on_error or parse_bool(os.environ.get("CONTINUE_ON_ERROR"), False)
 
     input_dir = Path(args.input_dir)
     output_dir = Path(args.output_dir)
@@ -477,22 +483,29 @@ def main() -> int:
         print(f"[INFO] Option A ready. Mode={args.mode}, Format={args.kroki_format}, Files={len(md_files)}")
 
         total_start = time.monotonic()
+        failures: list[tuple[str, str]] = []
         if args.mode == "per-file":
             for md_path in md_files:
                 rel = md_path.relative_to(input_dir)
                 out_pdf = (output_dir / rel).with_suffix(".pdf")
-                elapsed = build_pdf(
-                    md_files=[md_path],
-                    output_pdf=out_pdf,
-                    kroki_url=args.kroki_url,
-                    kroki_format=args.kroki_format,
-                    include_cover=include_cover,
-                    include_toc=include_toc,
-                    toc_level=args.toc_level,
-                    override_title=args.title,
-                )
-                size_kb = out_pdf.stat().st_size / 1024
-                print(f"[OK] {rel} -> {out_pdf.relative_to(output_dir)} ({size_kb:.1f} KB, {elapsed:.2f}s)")
+                try:
+                    elapsed = build_pdf(
+                        md_files=[md_path],
+                        output_pdf=out_pdf,
+                        kroki_url=args.kroki_url,
+                        kroki_format=args.kroki_format,
+                        include_cover=include_cover,
+                        include_toc=include_toc,
+                        toc_level=args.toc_level,
+                        override_title=args.title,
+                    )
+                    size_kb = out_pdf.stat().st_size / 1024
+                    print(f"[OK] {rel} -> {out_pdf.relative_to(output_dir)} ({size_kb:.1f} KB, {elapsed:.2f}s)")
+                except Exception as exc:
+                    if not continue_on_error:
+                        raise
+                    failures.append((str(rel), str(exc)))
+                    print(f"[WARN] Skipped {rel}: {exc}", file=sys.stderr)
         else:
             out_pdf = output_dir / args.merged_name
             elapsed = build_pdf(
@@ -507,6 +520,10 @@ def main() -> int:
             )
             size_kb = out_pdf.stat().st_size / 1024
             print(f"[OK] {len(md_files)} files -> {out_pdf.name} ({size_kb:.1f} KB, {elapsed:.2f}s)")
+
+        if failures:
+            print(f"[DONE] Completed with {len(failures)} skipped file(s) in {time.monotonic() - total_start:.2f}s", file=sys.stderr)
+            return 1 if len(failures) == len(md_files) else 0
 
         print(f"[DONE] All conversions finished in {time.monotonic() - total_start:.2f}s")
         return 0

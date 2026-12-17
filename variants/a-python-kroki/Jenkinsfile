@@ -1,0 +1,69 @@
+// Option A (Recommended when an internal Kroki + kroki-mermaid server is running)
+// Prerequisite:
+// - Internal Kroki endpoint is reachable from the Jenkins agent container.
+// - For Mermaid diagrams, the internal yuzutech/kroki server must be linked to yuzutech/kroki-mermaid.
+pipeline {
+    agent none
+    environment {
+        GIT_URL = 'https://github.com/isl-org/Open3D.git'
+        GIT_BRANCH = 'main'
+        CRED_ID = 'XXX'
+        // Target directory inside cloned repo (e.g., 'docs' or '.' for entire repo)
+        TARGET_SUBDIR = 'docs'
+        // Internal Kroki server URL (change to your internal FQDN / IP / service name)
+        KROKI_URL = 'http://kroki:8000'
+        KROKI_FORMAT = 'auto'
+        CONVERT_MODE = 'per-file'
+        CONTINUE_ON_ERROR = 'true'
+    }
+    options {
+        skipDefaultCheckout(true)
+    }
+
+    stages {
+        stage('Git') {
+            agent any
+            steps {
+                cleanWs()
+                sh 'mkdir -p report'
+                dir('src') {
+                    checkout([$class: 'GitSCM',
+                        branches: [[name: "${GIT_BRANCH}"]],
+                        userRemoteConfigs: [[url: "${GIT_URL}", credentialsId: "${CRED_ID}"]]])
+                }
+            }
+        }
+
+        stage('Convert Markdown to PDF (Option A)') {
+            agent {
+                docker {
+                    image 'a-python-kroki-converter:latest'
+                    // Override ENTRYPOINT so Jenkins can run shell steps; add --network <kroki_net> if Kroki is on a local Docker network
+                    args '--entrypoint="" -e HOME=/tmp'
+                }
+            }
+            steps {
+                sh '''
+                    INPUT_PATH="${WORKSPACE}/src"
+                    if [ -n "${TARGET_SUBDIR}" ] && [ "${TARGET_SUBDIR}" != "." ]; then
+                        INPUT_PATH="${WORKSPACE}/src/${TARGET_SUBDIR}"
+                    fi
+                    md2pdf \
+                      --input-dir "${INPUT_PATH}" \
+                      --output-dir "${WORKSPACE}/report" \
+                      --kroki-url "${KROKI_URL}" \
+                      --kroki-format "${KROKI_FORMAT}" \
+                      --mode "${CONVERT_MODE}" \
+                      --continue-on-error
+                '''
+            }
+        }
+
+        stage('Post Process') {
+            agent any
+            steps {
+                archiveArtifacts artifacts: 'report/**/*.pdf', followSymlinks: false, allowEmptyArchive: true
+            }
+        }
+    }
+}

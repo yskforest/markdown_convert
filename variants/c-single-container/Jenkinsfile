@@ -1,0 +1,63 @@
+// Option C (Single-container self-contained: no external Kroki or kroki-mermaid needed)
+// Ideal when the internal yuzutech/kroki server does not run kroki-mermaid or is unreachable.
+pipeline {
+    agent none
+    environment {
+        GIT_URL = 'https://github.com/isl-org/Open3D.git'
+        GIT_BRANCH = 'main'
+        CRED_ID = 'XXX'
+        TARGET_SUBDIR = 'docs'
+        MERMAID_FORMAT = 'png'
+        CONVERT_MODE = 'per-file'
+        CONTINUE_ON_ERROR = 'true'
+    }
+    options {
+        skipDefaultCheckout(true)
+    }
+
+    stages {
+        stage('Git') {
+            agent any
+            steps {
+                cleanWs()
+                sh 'mkdir -p report'
+                dir('src') {
+                    checkout([$class: 'GitSCM',
+                        branches: [[name: "${GIT_BRANCH}"]],
+                        userRemoteConfigs: [[url: "${GIT_URL}", credentialsId: "${CRED_ID}"]]])
+                }
+            }
+        }
+
+        stage('Convert Markdown to PDF (Option C)') {
+            agent {
+                docker {
+                    image 'c-single-container-converter:latest'
+                    // Override ENTRYPOINT so Jenkins can run shell steps inside the container
+                    args '--entrypoint="" -e HOME=/tmp'
+                }
+            }
+            steps {
+                sh '''
+                    INPUT_PATH="${WORKSPACE}/src"
+                    if [ -n "${TARGET_SUBDIR}" ] && [ "${TARGET_SUBDIR}" != "." ]; then
+                        INPUT_PATH="${WORKSPACE}/src/${TARGET_SUBDIR}"
+                    fi
+                    md2pdf \
+                      --input-dir "${INPUT_PATH}" \
+                      --output-dir "${WORKSPACE}/report" \
+                      --mermaid-format "${MERMAID_FORMAT}" \
+                      --mode "${CONVERT_MODE}" \
+                      --continue-on-error
+                '''
+            }
+        }
+
+        stage('Post Process') {
+            agent any
+            steps {
+                archiveArtifacts artifacts: 'report/**/*.pdf', followSymlinks: false, allowEmptyArchive: true
+            }
+        }
+    }
+}
