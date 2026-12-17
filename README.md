@@ -1,78 +1,65 @@
-# Markdown to HTML Report Generator
+# Markdown Convert
 
-複数のMarkdownファイルを結合し、美しくモダンなダッシュボードスタイルのHTMLドキュメント（ダークモード対応）へ変換するPowerShellツールです。
+Markdown ファイル群を Docker コンテナ上で美しい PDF（表紙・目次・ページ番号・しおり・Mermaid / PlantUML・日本語組版・OKF 対応）またはモダンな HTML ダッシュボード（既存 PowerShell 版）へ変換するツール群です。
 
-Windows 11の標準PowerShell環境で動作し、日本語の文字化け（CP932/Shift-JIS環境下でのパーサーバグ）を完全に保護する設計となっています。
+## Quick Reference
 
----
-
-## 主な機能
-- **複数ファイルの同時変換**: 任意の数のMarkdownファイルを結合し、1つのHTMLに出力します。
-- **動的サイドバー**: ファイル名（拡張子なし）から、サイドバーのナビゲーションリンクを自動で生成します。
-- **デフォルトダークテーマ**: 開いた時点で目に優しいダークモードで表示（ライトモードへの切り替えボタン付き）。
-- **文字化け保護**: PowerShellがマルチバイトの Shift-JIS環境で実行されても、HTML・JavaScript内の日本語が文字化けしないエンティティ参照化を採用。
-- **2種類の実装パターンを同梱**: 外部ライブラリを一切使わないオフライン版（ピュアPowerShell）と、高度なパースが可能なOSS/CDN版（marked.js）を用意。
-
----
-
-## クイックリファレンス (Quick Reference)
-
-### 1. オフライン版 (OSS不使用) の実行
-外部ライブラリを一切ロードしないため、セキュリティが厳しい環境や完全オフライン環境で動作します。
-
-```powershell
-# 複数ファイルを指定してダッシュボードを生成（デフォルトタイトル）
-powershell -ExecutionPolicy Bypass -Command "& { .\convert.ps1 -InputPaths '.\sample\summary.md', '.\sample\issues.md' }"
-
-# カスタムタイトルとカスタム出力ファイルを指定
-powershell -ExecutionPolicy Bypass -Command "& { .\convert.ps1 -InputPaths '.\sample\summary.md', '.\sample\issues.md' -Title 'PR Review' -OutputPath '.\pr_report.html' }"
-
-# ワイルドカードを使用して指定ディレクトリ内のすべてのmdファイルを変換
-powershell -ExecutionPolicy Bypass -Command "& { .\convert.ps1 -InputPaths '.\sample\*.md' -Title 'All Docs' }"
+```bash
+# 例: 推奨の案 A (軽量 Python + Kroki) で sample/*.md をファイル毎に PDF 変換
+cd variants/a-python-kroki
+mkdir -p output
+docker compose build
+docker compose run --rm converter
+docker compose down
 ```
 
-### 2. OSS版 (marked.js/highlight.js) の実行
-ブラウザ表示時にCDNからオープンソースライブラリを読み込み、完全なMarkdownパースと各種プログラミング言語の高度なシンタックスハイライトを行います。
+## Env
 
-```powershell
-# 複数ファイルを指定して実行
-powershell -ExecutionPolicy Bypass -File .\convert_oss.ps1 -SummaryPath .\sample\summary.md -IssuesPath .\sample\issues.md -OutputPath .\report_oss.html
+- **必須ツール**: Docker / Docker Compose v2
+- **対応入力**:
+  - 標準 Markdown / GFM（テーブル・タスクリスト・シンタックスハイライト・ローカル画像）
+  - **OKF (Open Knowledge Format)**: YAML Front Matter 寛容消費・メタ情報ボックス・`[[wiki-link]]`
+  - **図表**: Mermaid（Flowchart / Sequence / Class / State / ER / Gantt / GitGraph / Pie）、PlantUML（UseCase / Class / Sequence / Activity / State / Deployment / MindMap / WBS）
+- **生成成果物パス**: `variants/<variant>/output/*.pdf`（デフォルトで `.md` ごとに `<stem>.pdf` を生成）
+- **レガシー環境**: 既存の HTML ダッシュボード変換版（[convert.ps1](convert.ps1) / [convert_oss.ps1](convert_oss.ps1)）は Windows PowerShell 環境で動作します。
+
+## Usage
+
+比較検証用に 3 つの Docker Compose 構成を `variants/` 配下に同梱しています。
+
+- **案 A（推奨・最軽量/最速）**: `variants/a-python-kroki/` — Python + WeasyPrint + Kroki
+- **案 B（MkDocs 活用）**: `variants/b-mkdocs-kroki/` — Material for MkDocs + `mkdocs-to-pdf` + Kroki
+- **案 C（単一コンテナ完結）**: `variants/c-single-container/` — 1 コンテナ内に `plantuml.jar` + `mermaid-cli` + WeasyPrint を同梱
+
+```bash
+# 複数 Markdown を 1 つの PDF に結合出力する拡張モード（全案共通）
+docker compose run --rm -e CONVERT_MODE=merge -e MERGED_NAME=combined.pdf converter
+
+# 表紙・目次を省略したい場合
+docker compose run --rm -e INCLUDE_COVER=false -e INCLUDE_TOC=false converter
+
+# 特定ファイルのみ指定して変換
+docker compose run --rm converter architecture_diagrams.md okf_knowledge_sample.md
 ```
 
----
+## Design
 
-## コマンドライン引数 (convert.ps1)
-
-| パラメータ | 型 | 必須 | デフォルト値 | 説明 |
-| :--- | :--- | :--- | :--- | :--- |
-| `-InputPaths` | `string[]` | **はい** | - | 変換するMarkdownファイルのパス（複数指定可、ワイルドカード可）。 |
-| `-Title` | `string` | いいえ | `"HTML Report"` | HTMLドキュメントのタイトル（ブラウザタブ名、ヘッダーに表示）。 |
-| `-OutputPath` | `string` | いいえ | `"report.html"` | 出力されるHTMLファイル名。 |
-
----
-
-## ディレクトリ構成の例
-
-```text
-x:/code/anti_test/
-├── convert.ps1       # オフライン版 (OSS不使用) スクリプト
-├── convert_oss.ps1   # OSS版 (marked.js/highlight.js) スクリプト
-├── sample/           # サンプルMarkdownディレクトリ
-│   ├── summary.md        # サンプルMD: PRの概要
-│   ├── issues.md         # サンプルMD: 指摘事項一覧
-│   └── additional_notes.md# サンプルMD: 追加メモ
-└── report.html       # 生成されたHTMLダッシュボード
+```mermaid
+flowchart LR
+    MD["Markdown (.md / OKF)"] --> PARSE["前処理・メタ抽出 (Front Matter / Wikiリンク)"]
+    PARSE --> DIAG["図表レンダリング (Kroki または ローカル CLI)"]
+    PARSE --> HTML["HTML / CSS Paged Media 統合 (表紙 + 目次 + 本文)"]
+    DIAG --> HTML
+    HTML --> PDF["WeasyPrint PDF 生成 (A4 / しおり / ページ番号)"]
 ```
 
----
+- **案 A (`variants/a-python-kroki/`)**: 最小自作 HTML/CSS パイプラインと常駐 Kroki を分離し、`converter` 433 MB・ビルド 13.2 秒・全 5 ファイル 7.82 秒を実現。
+- **案 B (`variants/b-mkdocs-kroki/`)**: Material for MkDocs とプラグイン群を活用。全図表ベクター SVG 出力が可能（`hooks.py` による SVG 補正あり）。
+- **案 C (`variants/c-single-container/`)**: Kroki 不要の 1 コンテナ完結（2.83 GB）。CI や単体配布に好適。
 
-## 変換されるMarkdown記法の対応一覧 (convert.ps1)
+## Docs
 
-- **見出し**: `# h1`, `## h2`, `### h3`
-- **リスト**: 箇条書き (`-` / `*`)
-- **チェックボックス**: `- [ ]` 未チェック, `- [x]` チェック済み
-- **文字装飾**: **太字** (`**text**`), インラインコード (`` `code` ``)
-- **コードブロック**: ` ```typescript ... ``` ` (簡易シンタックスハイライト付き)
-- **引用**: `>` による引用文
-- **リンク**: `[テキスト](URL)`
-- **その他**: 水平線 (`---`)
+| ドキュメント | 内容 |
+| :--- | :--- |
+| [要求仕様書](docs/requirements.md) | 機能要件・非機能要件・3 案のアーキテクチャ選択肢・受け入れ基準 |
+| [全体設計書](docs/design.md) | 共通仕様・案 B/C/A の詳細設計・実測比較マトリクス・推奨選定指針 |

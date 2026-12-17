@@ -1,0 +1,384 @@
+/* Option A: Lightweight Python (WeasyPrint) + Kroki PDF stylesheet */
+
+@page {
+  size: A4 portrait;
+  margin: 12mm 10mm 12mm 10mm;
+  counter-increment: page;
+
+  @top-right {
+    font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+    font-size: 7pt;
+    color: #64748b;
+    content: string(doc-chapter);
+    vertical-align: bottom;
+    padding-bottom: 2mm;
+  }
+
+  @bottom-center {
+    font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+    font-size: 7.5pt;
+    color: #64748b;
+    content: "- " counter(page) "/" counter(pages) " -";
+    vertical-align: top;
+    padding-top: 2mm;
+  }
+
+  @bottom-right {
+    font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+    font-size: 6.5pt;
+    color: #94a3b8;
+    content: string(doc-copyright);
+    vertical-align: top;
+    padding-top: 2mm;
+  }
+}
+
+@page :first {
+  @top-right { content: normal; }
+  @bottom-center { content: normal; }
+  @bottom-right { content: normal; }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "M PLUS 1", "VL Gothic", "DejaVu Sans", sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.55;
+  color: #1e293b;
+  margin: 0;
+  padding: 0;
+  string-set: doc-copyright attr(data-copyright);
+}
+
+/* Cover page */
+section.doc-cover {
+  page-break-after: always;
+  break-after: page;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 270mm;
+  padding: 16mm 10mm 8mm 10mm;
+}
+
+section.doc-cover .cover-spacer {
+  flex: 1 1 auto;
+}
+
+section.doc-cover .cover-center {
+  text-align: center;
+  padding: 0 8mm;
+}
+
+section.doc-cover h1.cover-title {
+  font-size: 22pt;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0f172a;
+  margin: 0 0 6pt 0;
+  padding-bottom: 8pt;
+  border-bottom: 2pt solid #dc2626;
+  bookmark-level: none;
+}
+
+section.doc-cover p.cover-subtitle {
+  font-size: 11pt;
+  color: #334155;
+  margin: 8pt 0 0 0;
+  line-height: 1.5;
+}
+
+section.doc-cover .cover-footer {
+  text-align: right;
+  font-size: 9pt;
+  color: #475569;
+  line-height: 1.6;
+}
+
+section.doc-cover .cover-footer .cover-date {
+  font-size: 8pt;
+  color: #64748b;
+}
+
+/* Table of Contents */
+section.doc-toc {
+  page-break-after: always;
+  break-after: page;
+}
+
+section.doc-toc h1.toc-heading {
+  font-size: 15pt;
+  font-weight: 500;
+  color: #475569;
+  margin: 0 0 10pt 0;
+  padding-bottom: 4pt;
+  border-bottom: 1.5pt solid #dc2626;
+  string-set: doc-chapter "目次";
+  bookmark-level: none;
+}
+
+ul.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+ul.toc-list li.toc-item {
+  margin: 0;
+  padding: 0;
+}
+
+ul.toc-list li.toc-level-1 { padding-left: 0; font-weight: 600; }
+ul.toc-list li.toc-level-2 { padding-left: 12pt; }
+ul.toc-list li.toc-level-3 { padding-left: 24pt; font-size: 8.5pt; color: #334155; }
+ul.toc-list li.toc-level-4 { padding-left: 36pt; font-size: 8pt; color: #475569; }
+
+ul.toc-list a.toc-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  padding: 2.5pt 0;
+  border-bottom: 0.5pt dotted #cbd5e1;
+}
+
+ul.toc-list a.toc-link::after {
+  float: right;
+  content: target-counter(attr(href), page);
+  color: #475569;
+  font-weight: 400;
+}
+
+/* Body articles */
+article.doc-body + article.doc-body {
+  page-break-before: always;
+  break-before: page;
+}
+
+article.doc-body h1 {
+  font-size: 16pt;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 8pt 0;
+  padding-bottom: 3pt;
+  border-bottom: 1.5pt solid #dc2626;
+  string-set: doc-chapter content();
+  bookmark-level: 1;
+}
+
+article.doc-body h2 {
+  font-size: 13pt;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 12pt 0 5pt 0;
+  padding-bottom: 2pt;
+  border-bottom: 0.75pt solid #fca5a5;
+  string-set: doc-chapter content();
+  bookmark-level: 2;
+}
+
+article.doc-body h3 {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 9pt 0 4pt 0;
+  padding-bottom: 1.5pt;
+  border-bottom: 0.5pt solid #e2e8f0;
+  string-set: doc-chapter content();
+  bookmark-level: 3;
+}
+
+article.doc-body h4,
+article.doc-body h5,
+article.doc-body h6 {
+  font-size: 10pt;
+  font-weight: 700;
+  color: #334155;
+  margin: 7pt 0 3pt 0;
+  bookmark-level: 4;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+p {
+  margin: 3pt 0 6pt 0;
+}
+
+a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+ul, ol {
+  margin: 3pt 0 6pt 0;
+  padding-left: 16pt;
+}
+
+li {
+  margin: 1.5pt 0;
+}
+
+li.task-list-item {
+  list-style-type: none;
+  margin-left: -12pt;
+}
+
+li.task-list-item input[type="checkbox"] {
+  margin-right: 4pt;
+  vertical-align: -1.5pt;
+}
+
+blockquote {
+  margin: 6pt 0;
+  padding: 5pt 9pt;
+  border-left: 3pt solid #94a3b8;
+  background-color: #f8fafc;
+  color: #475569;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+blockquote p {
+  margin: 0;
+}
+
+hr {
+  border: none;
+  border-top: 0.75pt dashed #cbd5e1;
+  margin: 8pt 0;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  margin: 6pt 0 8pt 0;
+}
+
+tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+th, td {
+  border: 0.75pt solid #cbd5e1;
+  padding: 4pt 6pt;
+  text-align: left;
+  word-break: break-word;
+}
+
+th {
+  background-color: #f1f5f9;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* Inline code & Code blocks */
+code {
+  font-family: "M PLUS 1 Code", "VL Gothic", "DejaVu Sans Mono", monospace;
+  font-size: 8.5pt;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  padding: 1pt 3pt;
+  border-radius: 2pt;
+}
+
+div.highlight {
+  background-color: #f8fafc;
+  border: 0.75pt solid #e2e8f0;
+  border-radius: 3pt;
+  padding: 6pt 8pt;
+  margin: 5pt 0 8pt 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+div.highlight pre,
+pre {
+  font-family: "M PLUS 1 Code", "VL Gothic", "DejaVu Sans Mono", monospace;
+  font-size: 8pt;
+  line-height: 1.4;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+div.highlight pre code,
+pre code {
+  background-color: transparent;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Diagrams & Images */
+figure.diagram-block {
+  margin: 5pt 0 8pt 0;
+  padding: 0;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+img {
+  max-width: 100%;
+  max-height: 215mm;
+  height: auto;
+  display: block;
+  margin: 4pt auto;
+  background-color: #ffffff;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* OKF (Open Knowledge Format) metadata summary box & wiki-link style */
+.okf-meta-box {
+  background-color: #f8fafc;
+  border: 0.75pt solid #cbd5e1;
+  border-left: 3pt solid #2563eb;
+  border-radius: 3pt;
+  padding: 6pt 9pt;
+  margin: 4pt 0 8pt 0;
+  font-size: 8pt;
+  color: #334155;
+  line-height: 1.45;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.okf-meta-box .okf-row {
+  margin: 2pt 0;
+}
+
+.okf-meta-box .okf-label {
+  font-weight: 700;
+  color: #0f172a;
+  margin-right: 4pt;
+}
+
+.okf-badge {
+  display: inline-block;
+  background-color: #e2e8f0;
+  color: #1e293b;
+  border-radius: 2pt;
+  padding: 0.5pt 4pt;
+  margin-right: 3pt;
+  font-size: 7.5pt;
+  font-weight: 600;
+}
+
+.okf-badge-type {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.okf-wikilink {
+  color: #1d4ed8;
+  border-bottom: 0.5pt dashed #60a5fa;
+  font-weight: 500;
+}
